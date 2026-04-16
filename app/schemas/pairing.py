@@ -17,3 +17,4 @@ class PairingClaimRequest(BaseModel):
 class PairingClaimResponse(BaseModel):
     device_id: UUID
     device_secret: str
+    username: str
