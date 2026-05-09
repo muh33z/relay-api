@@ -34,7 +34,7 @@ async def verify_otp(request: VerifyOTPRequest, response: Response):
         })
 
         if not auth_response.session:
-            raise HTTPException(status_code=401, detial='Invalid or expired OTP')
+            raise HTTPException(status_code=401, detail='Invalid or expired OTP')
         
         profile_request = supabase.table('profiles') \
             .select('username') \
@@ -59,7 +59,11 @@ async def verify_otp(request: VerifyOTPRequest, response: Response):
         )
     
     except Exception as e:
-        raise HTTPException(status_code=401, detail='Authentication failed')
+        import traceback
+        print("\n--- ERROR IN VERIFY-OTP ---")
+        traceback.print_exc()
+        print("---------------------------\n")
+        raise HTTPException(status_code=401, detail=f'Authentication failed: {str(e)}')
     
 @router.post('/refresh', response_model=TokenResponse)
 async def refresh_token(response: Response, refresh_token: str = Cookie(None)):
