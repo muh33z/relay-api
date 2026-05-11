@@ -39,7 +39,7 @@ async def claim_code(payload: PairingClaimRequest):
     submitted_hash = security.get_password_hash(payload.code)
 
     result = supabase.table('pairing_codes') \
-        .select('*, profiles(username, id)') \
+        .select('*') \
         .eq('code', submitted_hash) \
         .eq('claimed', False) \
         .gt('expires_at', datetime.now(timezone.utc).isoformat()) \
@@ -50,7 +50,12 @@ async def claim_code(payload: PairingClaimRequest):
     
     pairing_data = result.data[0]
     user_id = pairing_data['user_id']
-    profile = pairing_data['profiles']
+
+    # Fetch the profile separately since pairing_codes links to auth.users, not profiles
+    profile_result = supabase.table('profiles').select('username, id').eq('id', user_id).execute()
+    if not profile_result.data:
+        raise HTTPException(status_code=404, detail='Profile not found')
+    profile = profile_result.data[0]
 
     supabase.table('pairing_codes').update({'claimed': True}).eq('code', submitted_hash).execute()
 
