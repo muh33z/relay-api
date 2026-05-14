@@ -46,7 +46,7 @@ async def verify_otp(request: VerifyOTPRequest, response: Response):
             key='refresh_token',
             value=auth_response.session.refresh_token,
             httponly=True,
-            secure=True,
+            secure=False,
             samesite='lax',
             max_age=30*24*60*60,
             path='/api/auth'
@@ -81,7 +81,7 @@ async def refresh_token(response: Response, refresh_token: str = Cookie(None)):
             key='refresh_token',
             value=auth_response.session.refresh_token,
             httponly=True,
-            secure=True,
+            secure=False,
             samesite='lax',
             max_age=30*24*60*60,
             path='/api/auth'
@@ -99,8 +99,12 @@ async def refresh_token(response: Response, refresh_token: str = Cookie(None)):
             username=profile_result.data['username']
         )
     
-    except Exception:
-        raise HTTPException(status_code=401, detail='Could not refresh session')
+    except Exception as e:
+        import traceback
+        print("\n--- ERROR IN REFRESH SESS ---")
+        traceback.print_exc()
+        print("-----------------------------\n")
+        raise HTTPException(status_code=401, detail=f'Could not refresh session: {str(e)}')
 
 @router.post('/logout')
 async def logout(response: Response, user=Depends(deps.get_current_user)):
