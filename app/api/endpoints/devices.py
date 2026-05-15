@@ -55,7 +55,7 @@ async def device_heartbeat(device: dict = Depends(deps.get_current_device)):
 
     response = supabase.table('devices') \
         .update({'last_seen_at': datetime.now(timezone.utc).isoformat()}) \
-        .eq('id', device['device_id']) \
+        .eq('id', device['id']) \
         .execute()
     
     return response.data[0]
