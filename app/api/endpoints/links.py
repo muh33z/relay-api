@@ -30,7 +30,7 @@ async def get_my_history(user=Depends(deps.get_current_user)):
     supabase = get_supabase()
 
     response = supabase.table('links_queue') \
-        .select('*, devices!inner(user_id)') \
+        .select('*, devices:target_id(*)') \
         .eq('devices.user_id', user.id) \
         .order('created_at', desc=True) \
         .execute()
