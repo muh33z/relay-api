@@ -1,4 +1,4 @@
-from fastapi import Depends, HTTPException, status, Header
+from fastapi import Depends, HTTPException, status, Header, Query
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from app.db.db import get_supabase
 from app.core.security import get_password_hash
@@ -30,18 +30,22 @@ async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(s
             headers={'WWW-Authenticate': 'Bearer'},
         )
     
-async def get_current_device(x_relay_secret: str = Header(None)):
+async def get_current_device(
+    x_relay_secret: str = Header(None, alias="X-Relay-Secret"),
+    secret: str = Query(None)
+):
     """
     Validates the custom secret for Extension requests
     """
-    if not x_relay_secret:
+    actual_secret = x_relay_secret or secret
+    if not actual_secret:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail='Missing Device Secret',
         )
     
     supabase = get_supabase()
-    incoming_hash = get_password_hash(x_relay_secret)
+    incoming_hash = get_password_hash(actual_secret)
 
     response = supabase.table('devices').select('id, user_id').eq('secret_hash', incoming_hash).execute()
 

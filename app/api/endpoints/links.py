@@ -1,10 +1,14 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, Request
 from app.schemas.link import LinkCreate, LinkRead
 from app.api import deps
 from app.services.link_service import link_service
 from app.db.db import get_supabase
 from typing import List
 from datetime import datetime
+from sse_starlette.sse import EventSourceResponse
+from app.core.sse_manager import sse_manager
+import asyncio
+import json
 
 router = APIRouter()
 
@@ -76,3 +80,28 @@ async def mark_link_as_opened(link_id: str, device: dict = Depends(deps.get_curr
         )
     
     return response.data[0]
+
+@router.get('/stream')
+async def stream_links(request: Request, current_device: dict = Depends(deps.get_current_device)):
+    device_id = current_device['id']
+    queue = await sse_manager.subscribe(device_id)
+
+    async def event_generator():
+        try:
+            while True:
+                if await request.is_disconnected():
+                    break
+
+                try:
+                    link_data = await asyncio.wait_for(queue.get(), timeout=20.0)
+                    yield {
+                        'event': 'new_link',
+                        'data': json.dumps(link_data)
+                    }
+                except asyncio.TimeoutError:
+                    yield {'comment': 'keep-alive'}
+        
+        finally:
+            sse_manager.unsubscribe(device_id, queue)
+    
+    return EventSourceResponse(event_generator())
