@@ -84,21 +84,44 @@ async def mark_link_as_opened(link_id: str, device: dict = Depends(deps.get_curr
 @router.get('/stream')
 async def stream_links(request: Request, current_device: dict = Depends(deps.get_current_device)):
     device_id = current_device['id']
+    user_id = current_device['user_id']
+
+    supabase = get_supabase()
+
+    supabase.table('devices').update({'last_seen_at': 'now()'}).eq('id', device_id).execute()
+
     queue = await sse_manager.subscribe(device_id)
 
     async def event_generator():
         try:
+            pending_links = supabase.table('links_queue') \
+                .select('*') \
+                .eq('target_id', device_id) \
+                .eq('status', 'pending') \
+                .execute()
+            
+            for link in pending_links.data:
+                yield {
+                    'event': 'new_link',
+                    'data': json.dumps({
+                        'id': link['id'],
+                        'url': link['url'],
+                        'title': link['title']
+                    })
+                }
+            
             while True:
                 if await request.is_disconnected():
                     break
 
                 try:
-                    link_data = await asyncio.wait_for(queue.get(), timeout=20.0)
+                    link_data = await asyncio.wait_for(queue.get(), timeout=15.0)
                     yield {
                         'event': 'new_link',
                         'data': json.dumps(link_data)
                     }
                 except asyncio.TimeoutError:
+                    supabase.table('devices').update({'last_seen_at': 'now()'}).eq('id', device_id).execute()
                     yield {'comment': 'keep-alive'}
         
         finally:
