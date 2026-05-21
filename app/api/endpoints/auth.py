@@ -3,6 +3,7 @@ from fastapi import APIRouter, HTTPException, status, Depends, Response, Cookie
 from app.db.db import get_supabase
 from app.schemas.auth import EmailAuthRequest, VerifyOTPRequest, RefreshRequest, TokenResponse
 from app.api import deps
+from app.core.config import settings
 
 router = APIRouter()
 
@@ -42,12 +43,14 @@ async def verify_otp(request: VerifyOTPRequest, response: Response):
             .single() \
             .execute()
         
+        is_prod = settings.ENV == 'production'
+        
         response.set_cookie(
             key='refresh_token',
             value=auth_response.session.refresh_token,
             httponly=True,
-            secure=False,
-            samesite='lax',
+            secure=True if is_prod else False,
+            samesite='none' if is_prod else 'lax',
             max_age=30*24*60*60,
             path='/api/auth'
         )
@@ -77,12 +80,14 @@ async def refresh_token(response: Response, refresh_token: str = Cookie(None)):
         if not auth_response.session:
             raise HTTPException(status_code=401, detail='Invalid refresh token')
         
+        is_prod = settings.ENV == 'production'
+        
         response.set_cookie(
             key='refresh_token',
             value=auth_response.session.refresh_token,
             httponly=True,
-            secure=False,
-            samesite='lax',
+            secure=True if is_prod else False,
+            samesite='none' if is_prod else 'lax',
             max_age=30*24*60*60,
             path='/api/auth'
         )
@@ -117,6 +122,12 @@ async def logout(response: Response, user=Depends(deps.get_current_user)):
         pass
 
     finally:
-        response.delete_cookie(key='refresh_token', path='/api/auth')
+        is_prod = settings.ENV == 'production'
+        response.delete_cookie(
+            key='refresh_token', 
+            path='/api/auth',
+            secure=True if is_prod else False,
+            samesite='none' if is_prod else 'lax'
+        )
         
     return {'message': 'Logged out successfully'}
