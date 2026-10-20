@@ -8,7 +8,7 @@ class Settings(BaseSettings):
 
     FRONTEND_ORIGINS: List[str] =[
         'http://localhost:3000',
-        'https://relay-link-sharing.vercel.app',
+        'https://relay-web-sigma.vercel.app',
         'chrome-extension://noelmimbjjmnnkoacpafjcjlpenhilab'
     ]
 
